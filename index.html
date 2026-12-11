@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>HRMini</title>
+<meta name="description" content="HRMini — HRIS ringan: absensi GPS, cuti & persetujuan berjenjang, penggajian, rekrutmen, dokumen ber-QR.">
+<meta name="theme-color" content="#fdd739">
+<meta name="color-scheme" content="light">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="HRMini">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;600;700;800&display=swap">
+<link rel="stylesheet" href="css/style.css">
+<noscript><style>#root{display:none}</style></noscript>
+</head>
+<body>
+<div id="root" role="application"><div style="display:grid;place-items:center;min-height:100vh;font:700 28px Impact,'Arial Narrow',sans-serif;letter-spacing:.04em">HRMINI…</div></div>
+<noscript><p style="padding:24px;font:16px sans-serif">HRMini memerlukan JavaScript. Aktifkan JavaScript di browser Anda.</p></noscript>
+<script src="js/config.js"></script>
+<script src="js/ikon.js"></script>
+<script src="js/de-render.js"></script>
+<script src="js/qr.js"></script>
+<script src="js/api.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/office.js"></script>
+<script src="js/app.js"></script>
+<script src="js/hal-absensi.js"></script>
+<script src="js/hal-beranda.js"></script>
+<script src="js/hal-pengajuan.js"></script>
+<script src="js/hal-karyawan.js"></script>
+<script src="js/hal-gaji.js"></script>
+<script src="js/hal-rekrut.js"></script>
+<script src="js/hal-konten.js"></script>
+<script src="js/hal-dokumen.js"></script>
+<script src="js/hal-laporan.js"></script>
+<script src="js/hal-setelan.js"></script>
+<script>
+/* PWA: pasang ke layar utama + service worker (hanya di HTTPS/localhost) */
+window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); window.__pwa = e; document.dispatchEvent(new Event('pwa-siap')); });
+window.addEventListener('appinstalled', function () { window.__pwa = null; });
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
+  window.addEventListener('load', function () {
+    navigator.serviceWorker.register('sw.js').then(function (r) {
+      r.addEventListener('updatefound', function () { var w = r.installing; if (w) w.addEventListener('statechange', function () { if (w.state === 'installed' && navigator.serviceWorker.controller && window.U) U.toast('Versi baru HRMini tersedia — muat ulang halaman untuk memakainya.', '', 9000); }); });
+    }).catch(function () {});
+  });
+}
+</script>
+</body>
+</html>
