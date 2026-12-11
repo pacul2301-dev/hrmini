@@ -23,6 +23,16 @@
 <div id="root" role="application"><div style="display:grid;place-items:center;min-height:100vh;font:700 28px Impact,'Arial Narrow',sans-serif;letter-spacing:.04em">HRMINI…</div></div>
 <noscript><p style="padding:24px;font:16px sans-serif">HRMini memerlukan JavaScript. Aktifkan JavaScript di browser Anda.</p></noscript>
 <script src="js/config.js"></script>
+<script>
+/* Penjaga config: bila js/config.js rusak (salah ketik/tempel), tampilkan pesan jelas — bukan layar kosong. */
+(function () {
+  var c = window.CFG, gas = c && c.GAS_URL, rusak = '';
+  if (!c) rusak = 'Berkas <b>js/config.js</b> tidak terbaca (ada salah ketik/tempel, mis. tanda kutip atau koma hilang). Lihat error merah di Console (F12) untuk nomor barisnya.';
+  else if (gas && !/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(gas)) rusak = 'Nilai <b>GAS_URL</b> di js/config.js bukan URL Web App yang benar. Harus berbentuk <code>https://script.google.com/macros/s/…/exec</code> (dalam tanda kutip, tanpa spasi).';
+  if (!c) window.CFG = { GAS_URL: '', APP_NAME: 'HRMini', VERSI: '1.0.0', ZONA: 'Asia/Jakarta', DEMO: false };
+  if (rusak) { window.CFG.RUSAK = true; window.addEventListener('load', function () { var d = document.createElement('div'); d.style.cssText = 'position:fixed;inset:0;z-index:99999;background:#fef9ef;display:grid;place-items:center;padding:20px;font:16px/1.5 Inter,system-ui,sans-serif;color:#111'; d.innerHTML = '<div style="max-width:560px;border:3px solid #111;box-shadow:6px 6px 0 #111;background:#ffd93d;padding:22px"><h2 style="margin:0 0 8px;font:900 26px Anton,Impact,sans-serif;text-transform:uppercase">Konfigurasi belum benar</h2><p style="margin:0 0 10px">' + rusak + '</p><p style="margin:0;font-size:14px">Perbaiki berkas, simpan, <code>git add .</code> → <code>git commit</code> → <code>git push</code>, tunggu ±1 menit, lalu muat ulang dengan <b>Ctrl+Shift+R</b>.</p></div>'; document.documentElement.appendChild(d); }); }
+})();
+</script>
 <script src="js/ikon.js"></script>
 <script src="js/de-render.js"></script>
 <script src="js/qr.js"></script>
