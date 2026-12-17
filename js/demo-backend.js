@@ -55,30 +55,34 @@
   /* ---------- tanggal (Asia/Jakarta) ---------- */
   var BLN = ['January','February','March','April','May','June','July','August','September','October','November','December'], HARI = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
   function p2(n) { return (n < 10 ? '0' : '') + n; }
+  /* Zona waktu (jam dari UTC). Sheets menafsirkan teks tanggal/jam yang ditulis memakai zona SPREADSHEET-nya;
+     zona spreadsheet bisa berbeda dari zona skrip (Asia/Jakarta) — mis. akun Google yang zonanya belum diatur. */
+  var ZONA = { 'Asia/Jakarta': 7, 'Asia/Makassar': 8, 'Asia/Jayapura': 9, 'Asia/Singapore': 8, 'America/Los_Angeles': -8, 'America/New_York': -5, 'Europe/London': 0, 'UTC': 0, 'Etc/GMT': 0 };
+  function offZona(tz) { return (tz in ZONA ? ZONA[tz] : 7) * 3600e3; }
   function formatDate(d, tz, fmt) {
-    var t = new Date(d.getTime() + TZ_OFFSET), Y = t.getUTCFullYear(), M = t.getUTCMonth(), D = t.getUTCDate(), h = t.getUTCHours(), mi = t.getUTCMinutes(), s = t.getUTCSeconds(), wd = t.getUTCDay();
+    var t = new Date(d.getTime() + offZona(tz)), Y = t.getUTCFullYear(), M = t.getUTCMonth(), D = t.getUTCDate(), h = t.getUTCHours(), mi = t.getUTCMinutes(), s = t.getUTCSeconds(), wd = t.getUTCDay();
     return String(fmt).replace(/'([^']*)'|yyyy|yy|MMMM|MMM|MM|M|dd|d|HH|H|mm|ss|SSS|EEEE|EEE|Z/g, function (m, lit) {
       if (lit !== undefined) return lit;
       switch (m) { case 'yyyy': return String(Y); case 'yy': return String(Y).slice(2); case 'MMMM': return BLN[M]; case 'MMM': return BLN[M].slice(0, 3); case 'MM': return p2(M + 1); case 'M': return String(M + 1);
         case 'dd': return p2(D); case 'd': return String(D); case 'HH': return p2(h); case 'H': return String(h); case 'mm': return p2(mi); case 'ss': return p2(s); case 'SSS': return '000';
-        case 'EEEE': return HARI[wd]; case 'EEE': return HARI[wd].slice(0, 3); case 'Z': return '+0700'; }
+        case 'EEEE': return HARI[wd]; case 'EEE': return HARI[wd].slice(0, 3); case 'Z': var o = offZona(tz) / 36e5; return (o < 0 ? '-' : '+') + p2(Math.abs(o)) + '00'; }
       return m;
     });
   }
-  function jkt(y, mo, d, h, mi, s) { return new Date(Date.UTC(y, mo, d, h - 7, mi, s || 0)); }
+  function jkt(y, mo, d, h, mi, s, off) { return new Date(Date.UTC(y, mo, d, h - (off === undefined ? 7 : off), mi, s || 0)); }
 
   /* ---------- Sheets ---------- */
   var RX_NUM = /^-?\d+(\.\d+)?$/, RX_TGL = /^(\d{4})-(\d{2})-(\d{2})$/, RX_JAM = /^(\d{1,2}):(\d{2})(?::(\d{2}))?$/, RX_TGLJAM = /^(\d{4})-(\d{2})-(\d{2})[ T](\d{1,2}):(\d{2})(?::(\d{2}))?$/;
-  function parseSel(v, teks) {
+  function parseSel(v, teks, off) {
     if (typeof v !== 'string') return v;
     if (v.length > 1 && v[0] === "'" && /^'[=+\-@]/.test(v)) return v.slice(1);
     if (teks) return v;
     var m;
     if (/^(true|false)$/i.test(v)) return v.toLowerCase() === 'true';
     if (RX_NUM.test(v) && v.replace(/^-/, '').replace('.', '').length <= 15 && !/^-?0\d/.test(v)) return Number(v);
-    if ((m = RX_TGL.exec(v)) && +m[2] >= 1 && +m[2] <= 12 && +m[3] >= 1 && +m[3] <= 31) return jkt(+m[1], +m[2] - 1, +m[3], 0, 0, 0);
-    if ((m = RX_TGLJAM.exec(v)) && +m[2] <= 12 && +m[4] < 24) return jkt(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +(m[6] || 0));
-    if ((m = RX_JAM.exec(v)) && +m[1] < 24 && +m[2] < 60) return jkt(1899, 11, 30, +m[1], +m[2], +(m[3] || 0));
+    if ((m = RX_TGL.exec(v)) && +m[2] >= 1 && +m[2] <= 12 && +m[3] >= 1 && +m[3] <= 31) return jkt(+m[1], +m[2] - 1, +m[3], 0, 0, 0, off);
+    if ((m = RX_TGLJAM.exec(v)) && +m[2] <= 12 && +m[4] < 24) return jkt(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +(m[6] || 0), off);
+    if ((m = RX_JAM.exec(v)) && +m[1] < 24 && +m[2] < 60) return jkt(1899, 11, 30, +m[1], +m[2], +(m[3] || 0), off);
     return v;
   }
 
@@ -159,7 +163,7 @@
       setValues: function (vals) {
         G.__stat.tulis++; if (!vals || vals.length !== this.nr || (vals[0] && vals[0].length !== this.nc)) throw new Error('Jumlah baris/kolom data tidak cocok dengan rentang (' + this.nr + 'x' + this.nc + ' vs ' + (vals && vals.length) + 'x' + (vals && vals[0] && vals[0].length) + ').');
         var sh = this.sh; if (this.r - 1 + this.nr > sh.maxRows) throw new Error('Rentang di luar batas sheet.');
-        for (var i = 0; i < this.nr; i++) { var ri = this.r - 1 + i; if (!sh.data[ri]) sh.data[ri] = []; for (var j = 0; j < this.nc; j++) { var ci = this.c - 1 + j, v = vals[i][j]; if (typeof v === 'object' && v !== null && !(v instanceof Date)) throw new Error('Nilai objek tidak valid di sel.'); sh.data[ri][ci] = parseSel(v, !!sh.teks[ci]); } }
+        for (var i = 0; i < this.nr; i++) { var ri = this.r - 1 + i; if (!sh.data[ri]) sh.data[ri] = []; for (var j = 0; j < this.nc; j++) { var ci = this.c - 1 + j, v = vals[i][j]; if (typeof v === 'object' && v !== null && !(v instanceof Date)) throw new Error('Nilai objek tidak valid di sel.'); sh.data[ri][ci] = parseSel(v, !!sh.teks[ci], ZONA[sh.book.zona] !== undefined ? ZONA[sh.book.zona] : 7); } }
         return this;
       },
       setValue: function (v) { return this.setValues([[v]]); },
@@ -176,12 +180,12 @@
       getRange: function (r, c, nr, nc) { return new Range(this, r, c, nr || 1, nc || 1); },
       getDataRange: function () { return new Range(this, 1, 1, Math.max(1, this.getLastRow()), Math.max(1, this.getLastColumn())); },
       insertRowsAfter: function (pos, n) { this.maxRows += n; }, insertColumnsAfter: function () { }, setFrozenRows: function () { }, setColumnWidth: function () { }, autoResizeColumns: function () { }, hideSheet: function () { return this; },
-      appendRow: function (arr) { G.__stat.tulis++; var lr = this.getLastRow(); if (lr + 1 > this.maxRows) this.maxRows += 100; this.data[lr] = arr.map(function (v) { return parseSel(v, false); }); },
+      appendRow: function (arr) { G.__stat.tulis++; var lr = this.getLastRow(); if (lr + 1 > this.maxRows) this.maxRows += 100; var bk = this.book; this.data[lr] = arr.map(function (v) { return parseSel(v, false, bk && ZONA[bk.zona] !== undefined ? ZONA[bk.zona] : 7); }); },
       deleteRows: function (r, n) { this.data.splice(r - 1, n); }, clear: function () { this.data = []; return this; }, getSheetId: function () { return 1; }
     };
-    function Book(name) { this.id = 'SS' + (++uuidN) + uuid().slice(0, 12); this.name = name; this.sheets = [new Sheet(this, 'Sheet1')]; books[this.id] = this; var f = { id: this.id, name: name, blob: null, parent: 'root', trashed: false, created: new Date() }; files[this.id] = f; }
+    function Book(name) { this.id = 'SS' + (++uuidN) + uuid().slice(0, 12); this.name = name; this.zona = opt.zonaSheet || 'Asia/Jakarta'; this.sheets = [new Sheet(this, 'Sheet1')]; books[this.id] = this; var f = { id: this.id, name: name, blob: null, parent: 'root', trashed: false, created: new Date() }; files[this.id] = f; }
     Book.prototype = {
-      getId: function () { return this.id; }, getName: function () { return this.name; }, getUrl: function () { return 'https://docs.google.com/spreadsheets/d/' + this.id + '/edit'; }, rename: function (n) { this.name = n; },
+      getId: function () { return this.id; }, getName: function () { return this.name; }, getSpreadsheetTimeZone: function () { return this.zona; }, setSpreadsheetTimeZone: function (z) { this.zona = z; }, getUrl: function () { return 'https://docs.google.com/spreadsheets/d/' + this.id + '/edit'; }, rename: function (n) { this.name = n; },
       getSheets: function () { return this.sheets.slice(); }, getActiveSheet: function () { return this.sheets[0]; },
       getSheetByName: function (n) { for (var i = 0; i < this.sheets.length; i++) if (this.sheets[i].name === n) return this.sheets[i]; return null; },
       insertSheet: function (n) { if (this.getSheetByName(n)) throw new Error('Sheet bernama ' + n + ' sudah ada.'); var s = new Sheet(this, n); this.sheets.push(s); return s; },
@@ -214,7 +218,7 @@
    Config.gs — Konfigurasi, skema Google Sheets, peran, dan pengaturan bawaan HRMini
    Semua logika lain bergantung pada berkas ini. Tidak ada rahasia di sini (lihat Rahasia.gs).
    ============================================================================ */
-var APP_VERSION = '1.2.1';
+var APP_VERSION = '1.2.2';
 var APP_NAME = 'HRMini';
 var CC = (typeof CC !== 'undefined' && CC) || { A: {}, env: {}, siap: false };      // registry aksi: CC.A[nama] = { roles, tulis, publik, cache, pra, fn }
 
@@ -405,8 +409,17 @@ function bersihkanCache() { CacheService.getScriptCache().remove('vers'); _VERS 
 var _SS = null, _DB = {}, _PEND = {}, _APPEND = {}, _NQ = 0, _SEQ = {}, _DUMMY = false;
 function ss_() { if (!_SS) _SS = SpreadsheetApp.openById(prop_('SPREADSHEET_ID')); return _SS; }
 function sheet_(t) { var sh = ss_().getSheetByName(t); if (!sh) throw new Error('Tab "' + t + '" tidak ada. Jalankan setupAppEnvironment().'); return sh; }
+/* Zona waktu SPREADSHEET: Sheets menafsirkan teks tanggal/jam yang ditulis (mis. "2026-12-14", "08:00") dengan zona spreadsheet,
+   yang bisa berbeda dari zona skrip (Asia/Jakarta) bila akun Google belum diatur. Membacanya kembali harus memakai zona yang sama,
+   agar tanggal tidak menjadi "2026-12-13 17:00" dan jam shift tidak bergeser (penyebab form gagal disimpan). */
+var _TZSS = null;
+function zonaSheet_() {
+  if (_TZSS && _TZSS.s === _SS) return _TZSS.z;
+  var z = ''; try { z = ss_().getSpreadsheetTimeZone(); } catch (e) { }
+  _TZSS = { s: _SS, z: z || Session.getScriptTimeZone() }; return _TZSS.z;
+}
 function keString_(v) {
-  if (v instanceof Date) { var tz = Session.getScriptTimeZone(), jam = Utilities.formatDate(v, tz, 'HH:mm');
+  if (v instanceof Date) { var tz = zonaSheet_(), jam = Utilities.formatDate(v, tz, 'HH:mm');
     return v.getFullYear() < 1901 ? jam : Utilities.formatDate(v, tz, jam === '00:00' ? 'yyyy-MM-dd' : 'yyyy-MM-dd HH:mm'); }
   return v;
 }
@@ -625,6 +638,7 @@ function hariIni_() { return fmt_(new Date(), 'yyyy-MM-dd'); }
 function sekarang_() { return fmt_(new Date(), 'yyyy-MM-dd HH:mm:ss'); }
 function jamSkrg_() { return fmt_(new Date(), 'HH:mm'); }
 function jamValid_(h) { var m = /^(\d{1,2}):(\d{2})$/.exec(String(h)); return !!m && +m[1] < 24 && +m[2] < 60; }
+function normJam_(h) { var m = /^\s*(\d{1,2})[:.](\d{2})(?::\d{2})?\s*$/.exec(String(h == null ? '' : h)); return m ? ('0' + m[1]).slice(-2) + ':' + m[2] : h; }   // v1.2.2: "8:00" / "08:00:00" → "08:00"
 function tgl_(v) { return v ? String(v).slice(0, 10) : ''; }
 function tglParse_(s) { var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(s)); return m ? new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])) : null; }
 function tglStr_(d) { return d.getUTCFullYear() + '-' + p2_(d.getUTCMonth() + 1) + '-' + p2_(d.getUTCDate()); }
@@ -962,8 +976,9 @@ function reg_Master_() {
     },
     bolehHapus: function (ctx, r) { adaDipakai_('Absensi', 'id_lokasi', r.id_lokasi, 'Lokasi sudah dipakai di absensi. Nonaktifkan saja.'); } });
   crud_('shift', 'Jadwal_Shift', { baca: SEMUA, wajib: ['nama', 'jam_masuk', 'jam_pulang'],
-    validasi: function (ctx, d) { normNum_(d, ['toleransi_menit']); ['jam_masuk', 'jam_pulang'].forEach(function (k) { if (d[k] !== undefined && !jamValid_(d[k])) throw galat_('VALIDATION', 'Format jam HH:mm.', { [k]: 'Format HH:mm' }); }); },
-    bolehHapus: function (ctx, r) { adaDipakai_('Karyawan', 'id_shift', r.id_shift, 'Shift dipakai karyawan.'); } });
+    validasi: function (ctx, d) { normNum_(d, ['toleransi_menit']); ['jam_masuk', 'jam_pulang'].forEach(function (k) { if (d[k] !== undefined) d[k] = normJam_(d[k]); if (d[k] !== undefined && !jamValid_(d[k])) throw galat_('VALIDATION', 'Format jam HH:mm.', { [k]: 'Format HH:mm' }); }); },
+    bolehHapus: function (ctx, r) { adaDipakai_('Karyawan', 'id_shift', r.id_shift, 'Shift dipakai karyawan.'); adaDipakai_('Siswa_PKL', 'id_shift', r.id_shift, 'Shift dipakai siswa PKL.');
+      var pl = DB.find('Pola_Kerja', function (p) { return siklusPola_(p).indexOf(r.id_shift) >= 0; }); if (pl) throw galat_('CONFLICT', 'Shift dipakai di pola jadwal "' + pl.nama + '". Ubah pola itu dulu.'); } });
   crud_('kategori', 'Kategori_Karyawan', { baca: ['admin', 'approver', 'karyawan'], wajib: ['nama', 'basis_gaji'],
     validasi: function (ctx, d) { normBool_(d, ['aturan_lembur_aktif']); if (d.basis_gaji && ['Bulanan', 'Harian'].indexOf(d.basis_gaji) < 0) throw galat_('VALIDATION', 'Basis gaji: Bulanan atau Harian.', { basis_gaji: 'Pilih Bulanan/Harian' }); },
     bolehHapus: function (ctx, r) { adaDipakai_('Karyawan', 'kategori', r.id_kategori, 'Kategori masih dipakai karyawan.'); } });
@@ -1081,6 +1096,8 @@ function emailTerpakai_(email, kecualiId) {
   return !!(a || b);
 }
 function tglValid_(s) { return /^\d{4}-\d{2}-\d{2}$/.test(String(s)) && !!tglParse_(s); }
+/* Peran sama walau urutan/penulisan beda (mis. "admin" vs "karyawan,admin") → simpan data sendiri tidak membuat keluar paksa */
+function samaPeran_(a, b) { return normRole_(a).split(',').sort().join(',') === normRole_(b).split(',').sort().join(','); }
 function normRole_(v) {
   var arr = Array.isArray(v) ? v : String(v || 'karyawan').split(','), out = [];
   arr.forEach(function (x) { x = String(x).trim().toLowerCase(); if (['admin', 'approver', 'direksi', 'karyawan'].indexOf(x) >= 0 && out.indexOf(x) < 0) out.push(x); });
@@ -1178,7 +1195,7 @@ function reg_Karyawan_() {
     if (ada) {
       if (d.id_atasan && rantaiAtasan_(d.id_atasan, ada.id_karyawan)) throw galat_('VALIDATION', 'Atasan tidak boleh diri sendiri atau bawahannya.', { id_atasan: 'Membentuk putaran' });
       var cabut = false;
-      if (d.role !== undefined && d.role !== ada.role) { cabut = true; if (/admin/.test(ada.role) && !/admin/.test(d.role) && adminAktifLain_(ada.id_karyawan) < 1) throw galat_('CONFLICT', 'Harus ada minimal satu Admin HR aktif.'); }
+      if (d.role !== undefined && !samaPeran_(d.role, ada.role)) { cabut = true; if (/admin/.test(ada.role) && !/admin/.test(d.role) && adminAktifLain_(ada.id_karyawan) < 1) throw galat_('CONFLICT', 'Harus ada minimal satu Admin HR aktif.'); }
       if (d.aktif === false && bool_(ada.aktif)) { cabut = true; if (/admin/.test(ada.role) && adminAktifLain_(ada.id_karyawan) < 1) throw galat_('CONFLICT', 'Tidak bisa menonaktifkan satu-satunya Admin HR.'); d.status = d.status || 'Nonaktif'; }
       if (d.aktif === true && !bool_(ada.aktif) && (!d.status || d.status === 'Nonaktif')) d.status = 'Aktif';       // diaktifkan kembali: status ikut pulih
       riwayatOtomatis_(ctx, ada.id_karyawan, ada, d);
@@ -1703,6 +1720,34 @@ function reg_Jadwal_() {
     return { pola: bersihRow_(pl), grup: GRUP_JADWAL.slice(0, jg).map(function (g) { return { grup: g, hari: jadwalMinggu_({ id_pola: pl.id_pola, grup: g }, mulai, n) }; }) };
   });
   defA_('dash.kehadiran', { roles: ['admin', 'approver', 'direksi'], cache: true }, function (ctx, p) { return dashKehadiran_(ctx, p); });
+  /* v1.2.2: jadwal kerja minggu berjalan (Senin–Minggu) untuk beranda — milik sendiri (karyawan/PKL) + semua karyawan aktif (khusus Admin HR) */
+  defA_('jadwal.minggu', { cache: true }, function (ctx, p) { return jadwalMingguIni_(ctx); });
+}
+var STATUS_JADWAL = { Cuti: 1, Izin: 1, Sakit: 1, Tugas: 1 };      // pengajuan disetujui menimpa jadwal di tampilan
+function jadwalMingguIni_(ctx) {
+  var M = jdwMemo_(), mulai = senin_(ctx.tgl), hari = [], sf = {}, i;
+  for (i = 0; i < 7; i++) { var d = tambahHari_(mulai, i), lb = M.libur[d]; hari.push({ tanggal: d, libur: lb ? (typeof lb === 'string' ? lb : 'Libur') : '' }); }
+  var sampai = hari[6].tanggal, ket = {};
+  DB.all('Absensi').forEach(function (r) { var t = tgl_(r.tanggal); if (t >= mulai && t <= sampai && STATUS_JADWAL[r.status]) ket[r.tipe_subjek + '|' + r.id_subjek + '|' + t] = r.status; });
+  function sel(row, tipe, id) {            // kode per hari: id shift | 'OFF' | 'LIBUR' | '#Cuti' (status pengajuan)
+    return hari.map(function (h) {
+      var st = ket[tipe + '|' + id + '|' + h.tanggal]; if (st) return '#' + st;
+      var j = jadwalPada_(row, h.tanggal); if (!j.kerja) return j.kode === 'OFF' ? 'OFF' : 'LIBUR';
+      var k = j.shift.id_shift || '_'; if (!sf[k]) sf[k] = { nama: j.shift.nama, jam: j.shift.jam_masuk + '–' + j.shift.jam_pulang, lintas: !!j.lintas }; return k;
+    });
+  }
+  var sub = subjekAbsen_(ctx.u), saya = null;
+  if (sub) { var pl0 = sub.row.id_pola ? M.pola[sub.row.id_pola] : null; saya = { kode: sel(sub.row, sub.tipe, sub.id), pola: pl0 && bool_(pl0.aktif) ? pl0.nama : '', grup: pl0 && bool_(pl0.aktif) && pl0.tipe !== 'Tetap' ? String(sub.row.grup || 'A') : '' }; }
+  var semua = null, ringkas = null;
+  if (adaPeran_(ctx.u, ['admin'])) {
+    ringkas = hari.map(function () { return { masuk: 0, off: 0, izin: 0 }; });
+    semua = DB.where('Karyawan', function (r) { return bool_(r.aktif); }).sort(function (a, b) { return String(a.nama) < String(b.nama) ? -1 : 1; }).map(function (r) {
+      var pl = r.id_pola ? M.pola[r.id_pola] : null, kd = sel(r, 'Karyawan', r.id_karyawan);
+      kd.forEach(function (k, x) { if (k.charAt(0) === '#') ringkas[x].izin++; else if (k === 'OFF' || k === 'LIBUR') ringkas[x].off++; else ringkas[x].masuk++; });
+      return { id: r.id_karyawan, nama: r.nama, jabatan: r.jabatan || '', departemen: r.departemen || '', pola: pl && bool_(pl.aktif) ? pl.nama : '', grup: pl && bool_(pl.aktif) && pl.tipe !== 'Tetap' ? String(r.grup || 'A') : '', kode: kd };
+    });
+  }
+  return { mulai: mulai, sampai: sampai, hari: hari, shift: sf, saya: saya, semua: semua, ringkas: ringkas };
 }
 
 /* ===== Notif.gs ===== */

@@ -160,6 +160,7 @@
             var t = tp.value, rows = U.qa('[data-langkah]', f), maks = t === 'Tetap' ? 1 : 4;
             while (rows.length > maks) { rows.pop().parentNode.remove(); rows = U.qa('[data-langkah]', f); }
             if (!rows.length) langkah(sftList[0] ? sftList[0].id_shift : 'OFF');
+            if (t !== 'Tetap' && U.qa('[data-langkah]', f).length < 2) langkah('OFF');   // rotasi butuh 2–4 langkah: tambahkan otomatis agar bisa langsung disimpan
             U.qa('[data-langkah]', f).forEach(function (x, i) { x.parentNode.querySelector('.lv').textContent = t === 'Tetap' ? '' : String.fromCharCode(65 + i); x.parentNode.querySelector('button').style.visibility = U.qa('[data-langkah]', f).length > 1 ? '' : 'hidden'; });
             U.q('#pl-tambah', f).style.display = U.qa('[data-langkah]', f).length >= maks ? 'none' : '';
             U.q('#pl-hk-w', f).style.display = t === 'Rotasi_Harian' ? 'none' : '';

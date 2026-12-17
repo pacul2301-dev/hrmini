@@ -56,7 +56,10 @@
       fields.forEach(function (f, i) {
         if (f.t === 'judul') { if (buka) h += '</div>'; h += '<h4 style="margin:14px 0 8px">' + esc(f.l) + '</h4><div class="baris">'; buka = true; return; }
         if (!buka) { h += '<div class="baris">'; buka = true; }
-        var val = v[f.k] === undefined || v[f.k] === null ? (f.def === undefined ? '' : f.def) : v[f.k], id = 'f_' + f.k, a = (f.dis ? ' disabled' : '') + (f.ph ? ' placeholder="' + esc(f.ph) + '"' : '') + (f.maxlen ? ' maxlength="' + f.maxlen + '"' : '') + (f.ac ? ' autocomplete="' + f.ac + '"' : ' autocomplete="off"');
+        var val = v[f.k] === undefined || v[f.k] === null ? (f.def === undefined ? '' : f.def) : v[f.k], id = 'f_' + f.k;
+        if (f.t === 'date' && /^\d{4}-\d{2}-\d{2}[ T]/.test(String(val))) val = String(val).slice(0, 10);            // "2026-12-14 15:00" → tetap tampil, tidak jadi kosong
+        if (f.t === 'time') { var mj = /^(\d{1,2}):(\d{2})/.exec(String(val)); if (mj) val = ('0' + mj[1]).slice(-2) + ':' + mj[2]; }   // "8:00" / "08:00:00" → "08:00"
+        var a = (f.dis ? ' disabled' : '') + (f.ph ? ' placeholder="' + esc(f.ph) + '"' : '') + (f.maxlen ? ' maxlength="' + f.maxlen + '"' : '') + (f.ac ? ' autocomplete="' + f.ac + '"' : ' autocomplete="off"');
         var x = '<div class="fg" style="' + (f.p ? 'grid-column:1/-1' : '') + '" data-fg="' + f.k + '">';
         if (f.t === 'checkbox') x += '<label class="cek"><input type="checkbox" id="' + id + '" name="' + f.k + '"' + (val === true || val === 'true' ? ' checked' : '') + (f.dis ? ' disabled' : '') + '>' + esc(f.l) + '</label>';
         else {

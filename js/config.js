@@ -2,7 +2,7 @@
 window.CFG = {
   GAS_URL: 'https://script.google.com/macros/s/AKfycbzsUp7qHaWtsuVHM7f4JGAFcYm7i7AgQ_nXQFbyjr_uPoj_HvlZ7T3tMlYDM_ALYYU/exec',
   APP_NAME: 'HRMini',
-  VERSI: '1.2.1',
+  VERSI: '1.2.2',
   ZONA: 'Asia/Jakarta'
 };
 CFG.DEMO = !CFG.GAS_URL;
