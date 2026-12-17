@@ -214,7 +214,7 @@
    Config.gs — Konfigurasi, skema Google Sheets, peran, dan pengaturan bawaan HRMini
    Semua logika lain bergantung pada berkas ini. Tidak ada rahasia di sini (lihat Rahasia.gs).
    ============================================================================ */
-var APP_VERSION = '1.2.0';
+var APP_VERSION = '1.2.1';
 var APP_NAME = 'HRMini';
 var CC = (typeof CC !== 'undefined' && CC) || { A: {}, env: {}, siap: false };      // registry aksi: CC.A[nama] = { roles, tulis, publik, cache, pra, fn }
 
@@ -1070,8 +1070,8 @@ var SENSITIF_KARYAWAN = ['nik', 'alamat', 'tgl_lahir', 'gaji_pokok', 'tarif_hari
 function ringkasKaryawan_(r, kat, peg) {
   var k = kat[r.kategori], at = peg[r.id_atasan];
   var sisa = r.tgl_akhir_kontrak ? selisihHari_(hariIni_(), tgl_(r.tgl_akhir_kontrak)) : null;
-  var pl = r.id_pola ? DB.get('Pola_Kerja', r.id_pola) : null;
-  return { id_karyawan: r.id_karyawan, nama: r.nama, email: r.email, no_hp: r.no_hp, jabatan: r.jabatan, departemen: r.departemen, id_lokasi: r.id_lokasi, id_shift: r.id_shift, kategori: r.kategori, id_pola: r.id_pola || '', grup: r.grup || '', pola_nama: pl ? pl.nama : '', fitur: fiturOrang_(r), wewenang_kolektif: bool_(r.wewenang_kolektif),
+  var pl = r.id_pola ? DB.get('Pola_Kerja', r.id_pola) : null, sfK = r.id_shift ? DB.get('Jadwal_Shift', r.id_shift) : null;
+  return { id_karyawan: r.id_karyawan, nama: r.nama, email: r.email, no_hp: r.no_hp, jabatan: r.jabatan, departemen: r.departemen, id_lokasi: r.id_lokasi, id_shift: r.id_shift, kategori: r.kategori, id_pola: r.id_pola || '', grup: r.grup || '', pola_nama: pl ? pl.nama : '', shift_nama: sfK ? sfK.nama + ' ' + sfK.jam_masuk + '–' + sfK.jam_pulang : '', fitur: fiturOrang_(r), wewenang_kolektif: bool_(r.wewenang_kolektif),
     kategori_nama: k ? k.nama : '', tgl_masuk: tgl_(r.tgl_masuk), tgl_akhir_kontrak: tgl_(r.tgl_akhir_kontrak), status: r.status, id_atasan: r.id_atasan, atasan_nama: at ? at.nama : '', role: r.role, aktif: bool_(r.aktif), jenis_kelamin: r.jenis_kelamin, kontrak_sisa: sisa, dummy: bool_(r.is_dummy) };
 }
 function emailTerpakai_(email, kecualiId) {
@@ -1114,7 +1114,9 @@ function kontrakMendekati_(hari) {
 /* Jadwal kerja per orang: pola harus ada; grup A–D (default A bila pola rotasi) */
 function normPola_(d) {
   if (d.id_pola !== undefined && d.id_pola !== '') { var pl = DB.get('Pola_Kerja', d.id_pola); if (!pl) throw galat_('VALIDATION', 'Jadwal kerja tidak ditemukan.', { id_pola: 'Tidak ditemukan' }); if (pl.tipe !== 'Tetap' && !d.grup) d.grup = 'A'; }
-  if (d.grup !== undefined && d.grup !== '') { d.grup = String(d.grup).trim().toUpperCase(); if (GRUP_JADWAL.indexOf(d.grup) < 0) throw galat_('VALIDATION', 'Grup harus A, B, C, atau D.', { grup: 'Tidak valid' }); }
+  if (d.grup !== undefined && d.grup !== '') { d.grup = String(d.grup).trim().toUpperCase(); if (GRUP_JADWAL.indexOf(d.grup) < 0) throw galat_('VALIDATION', 'Grup harus A, B, C, atau D.', { grup: 'Tidak valid' });
+    var pg = d.id_pola ? DB.get('Pola_Kerja', d.id_pola) : null, ng = pg && pg.tipe !== 'Tetap' ? siklusPola_(pg).length : 0;   // grup di luar jumlah grup pola ditolak
+    if (ng && GRUP_JADWAL.indexOf(d.grup) >= ng) throw galat_('VALIDATION', 'Pola "' + pg.nama + '" hanya punya grup ' + GRUP_JADWAL.slice(0, ng).join(', ') + '.', { grup: 'Di luar jumlah grup' }); }
 }
 
 /* ---------- OCR KTP (AI multi-penyedia, lihat AI.gs). Foto tidak disimpan; hasil = saran yang wajib diperiksa Admin ---------- */
@@ -3688,29 +3690,62 @@ function realisasiPos_() {                              // { id_pos: { realisasi
 /* ---------- Identitas aplikasi ---------- */
 var IKON_APP = ['bolt', 'zap', 'star', 'building', 'shield', 'home', 'users', 'cloud', 'umbrella', 'chart', 'clock', 'book', 'wallet', 'clipboard'];
 
+/* Penerapan massal jadwal (v1.2.1): shift, pola jadwal kerja, grup rotasi — untuk 1 atau banyak karyawan.
+   jadwal: { id_shift?, id_pola? ('' = tanpa pola), grup? ('A'–'D' atau 'RATA' = dibagi rata bergiliran) }. Kunci yang tidak dikirim = tidak diubah. */
+function jadwalMassal_(j) {
+  if (!j || typeof j !== 'object') return null; var o = {};
+  if (j.id_shift !== undefined && j.id_shift !== null && j.id_shift !== '') { o.id_shift = String(j.id_shift); if (!DB.get('Jadwal_Shift', o.id_shift)) throw galat_('VALIDATION', 'Shift tidak ditemukan.', { id_shift: 'Tidak ditemukan' }); }
+  if (j.id_pola !== undefined && j.id_pola !== null) {
+    o.id_pola = String(j.id_pola);
+    if (o.id_pola) { var pl = DB.get('Pola_Kerja', o.id_pola); if (!pl) throw galat_('VALIDATION', 'Jadwal kerja tidak ditemukan.', { id_pola: 'Tidak ditemukan' }); if (!bool_(pl.aktif)) throw galat_('VALIDATION', 'Pola "' + pl.nama + '" nonaktif. Aktifkan dulu di Pengaturan → Jadwal Kerja.', { id_pola: 'Nonaktif' }); }
+  }
+  if (j.grup !== undefined && j.grup !== null && j.grup !== '') {
+    o.grup = String(j.grup).trim().toUpperCase();
+    if (o.grup !== 'RATA' && GRUP_JADWAL.indexOf(o.grup) < 0) throw galat_('VALIDATION', 'Grup harus A, B, C, D, atau dibagi rata.', { grup: 'Tidak valid' });
+    if (o.id_pola !== undefined) { var p2 = o.id_pola ? DB.get('Pola_Kerja', o.id_pola) : null, n2 = p2 && p2.tipe !== 'Tetap' ? siklusPola_(p2).length : 0;
+      if (!n2) throw galat_('VALIDATION', 'Grup rotasi hanya untuk pola 2/3/4 grup.', { grup: 'Pola ini tanpa grup' });
+      if (o.grup !== 'RATA' && GRUP_JADWAL.indexOf(o.grup) >= n2) throw galat_('VALIDATION', 'Pola "' + p2.nama + '" hanya punya grup ' + GRUP_JADWAL.slice(0, n2).join(', ') + '.', { grup: 'Di luar jumlah grup' }); }
+  }
+  return Object.keys(o).length ? o : null;
+}
 function reg_Fitur_() {
   /* ---- Aksi massal karyawan: aktif/nonaktif (mis. harian) + sakelar fitur ---- */
   defA_('kar.massal', { roles: ['admin'], tulis: true }, function (ctx, p) {
     var ids = (Array.isArray(p.ids) ? p.ids : []).map(String).filter(function (x, i, a) { return x && a.indexOf(x) === i; }).slice(0, 500);
     if (!ids.length) throw galat_('VALIDATION', 'Pilih minimal satu karyawan.');
     var setAktif = p.aktif === undefined || p.aktif === null || p.aktif === '' ? null : bool_(p.aktif), f = p.fitur && typeof p.fitur === 'object' ? p.fitur : null;
-    if (setAktif === null && (!f || !Object.keys(f).length)) throw galat_('VALIDATION', 'Pilih perubahan yang akan diterapkan.');
+    var jd = jadwalMassal_(p.jadwal), kol = p.kolektif === undefined || p.kolektif === null || p.kolektif === '' ? null : bool_(p.kolektif);
+    if (setAktif === null && (!f || !Object.keys(f).length) && !jd && kol === null) throw galat_('VALIDATION', 'Pilih perubahan yang akan diterapkan.');
     if (f) terapkanFitur_({}, f);                       // validasi sekali
     if (setAktif === false) {
       var adminDipilih = ids.filter(function (id) { var r = DB.get('Karyawan', id); return r && bool_(r.aktif) && /admin/.test(String(r.role).toLowerCase()); });
       if (adminDipilih.length) { var sisa = DB.where('Karyawan', function (r) { return bool_(r.aktif) && /admin/.test(String(r.role).toLowerCase()) && ids.indexOf(r.id_karyawan) < 0; }).length; if (sisa < 1) throw galat_('CONFLICT', 'Harus tersisa minimal satu Admin HR aktif.'); }
     }
-    var n = 0, tak = 0;
+    var n = 0, tak = 0, lewatGrup = 0, urutRata = 0;
     ids.forEach(function (id) {
       var r = DB.get('Karyawan', id); if (!r) { tak++; return; } var patch = {};
       if (setAktif !== null && bool_(r.aktif) !== setAktif) { patch.aktif = setAktif; patch.status = setAktif ? 'Aktif' : 'Nonaktif'; }
       if (f) { var s = terapkanFitur_(r, f); if (s !== String(r.fitur || '')) patch.fitur = s; }
+      if (kol !== null && bool_(r.wewenang_kolektif) !== kol) patch.wewenang_kolektif = kol;
+      if (jd) {
+        if (jd.id_shift !== undefined && String(r.id_shift || '') !== jd.id_shift) patch.id_shift = jd.id_shift;
+        var idPola = jd.id_pola !== undefined ? jd.id_pola : String(r.id_pola || ''), pl = idPola ? DB.get('Pola_Kerja', idPola) : null, nGrup = pl && pl.tipe !== 'Tetap' ? Math.max(1, siklusPola_(pl).length) : 0;
+        if (jd.id_pola !== undefined && String(r.id_pola || '') !== idPola) patch.id_pola = idPola;
+        if (jd.id_pola !== undefined || jd.grup) {                                // grup disentuh hanya bila pola atau grup diubah
+          var grup = String(r.grup || '');
+          if (!nGrup) { grup = ''; if (jd.grup) lewatGrup++; }                     // pola tetap / tanpa pola: tanpa grup
+          else if (jd.grup === 'RATA') grup = GRUP_JADWAL[urutRata++ % nGrup];      // bagi rata A, B, C… sesuai urutan pilihan
+          else if (jd.grup) { if (GRUP_JADWAL.indexOf(jd.grup) < nGrup) grup = jd.grup; else lewatGrup++; }
+          else if (!grup || GRUP_JADWAL.indexOf(grup) >= nGrup) grup = 'A';
+          if (grup !== String(r.grup || '')) patch.grup = grup;
+        }
+      }
       if (!Object.keys(patch).length) return;
       DB.ubah('Karyawan', id, patch); n++;
       if (patch.aktif === false) cabutSesi_(id);                              // fitur dicek server tiap aksi → tidak perlu keluar paksa
     });
-    audit_(ctx, 'massal', 'karyawan', '', { jumlah: n, aktif: setAktif, fitur: f || '' });
-    return { diubah: n, tidak_ditemukan: tak, dipilih: ids.length };
+    audit_(ctx, 'massal', 'karyawan', '', { jumlah: n, aktif: setAktif, fitur: f || '', jadwal: jd || '', kolektif: kol === null ? '' : kol });
+    return { diubah: n, tidak_ditemukan: tak, dipilih: ids.length, grup_dilewati: lewatGrup };
   });
   defA_('fitur.daftar', { roles: ['admin'] }, function () { return { fitur: FITUR, foto: FOTO_MODE }; });
 

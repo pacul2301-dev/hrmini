@@ -173,6 +173,10 @@ td.pilih-sel, th.pilih-sel { width: 38px; } td.pilih-sel input, th.pilih-sel inp
 .sop-isi { font-size: 14.5px; line-height: 1.6; } .sop-isi h2 { font-size: 18px; margin: 18px 0 6px; text-transform: none; } .sop-isi h3 { font-size: 16px; margin: 14px 0 6px; text-transform: none; } .sop-isi ol, .sop-isi ul { padding-left: 22px; } .sop-isi li { margin: 3px 0; }
 .sop-isi table { border-collapse: collapse; width: 100%; margin: 8px 0; font-size: 13px; } .sop-isi td, .sop-isi th { border: 2px solid var(--ink); padding: 6px 8px; text-align: left; vertical-align: top; } .sop-isi th { background: var(--kuning); }
 .sop-isi .catatan-hukum { margin-top: 16px; padding: 10px 12px; border: 2px dashed var(--muted); border-radius: 10px; font-size: 12.5px; color: var(--muted); }
+.pk-alat { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0 8px; } .pk-alat input { flex: 1 1 200px; } .pk-alat select { flex: 0 1 200px; }
+.pk-daftar { max-height: 46vh; overflow: auto; border: var(--b); border-radius: 12px; background: #fff; }
+.pk-baris { display: flex; gap: 10px; align-items: center; padding: 9px 12px; border-top: 1px solid var(--pasir); cursor: pointer; } .pk-baris:first-child { border-top: 0; } .pk-baris:hover { background: var(--bg2); } .pk-baris[hidden] { display: none; }
+.pk-baris input { width: 20px; height: 20px; flex: none; accent-color: var(--merah); } .pk-nm { flex: 1; display: grid; min-width: 0; } .pk-nm .kecil { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .pk-kini { flex: none; text-align: right; max-width: 45%; }
 @media (max-width: 760px) {
   .massal-bar { top: calc(64px + var(--sisi-atas)); } .fitur-grid { grid-template-columns: 1fr; } .saklar-baris { align-items: flex-start; }
   .ed-area { padding: 12px; min-height: 260px; } .nama-app { max-width: 120px; }
