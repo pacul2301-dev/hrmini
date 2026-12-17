@@ -20,7 +20,8 @@
   }
 
   H.penggajian = {
-    prefetch: function (me) { return me.roles.indexOf('admin') >= 0 ? [['slip.list', { periode: BLN_INI() }]] : [['slip.list', {}]]; },
+    sub: function (A) { return A.admin() ? [['slip', 'Slip Gaji'], ['komponen', 'Komponen & Rumus'], ['lembur', 'Aturan Lembur'], ['pinjaman', 'Pinjaman']] : null; },
+    prefetch: function (me, tab) { if (tab && tab !== 'slip') return []; return me.roles.indexOf('admin') >= 0 ? [['slip.list', { periode: BLN_INI() }]] : [['slip.list', {}]]; },
     render: function (ctx) { return Aplikasi.admin() ? admin(ctx) : saya(ctx); }
   };
 
@@ -32,10 +33,9 @@
   }
 
   function admin(ctx) {
-    var el = ctx.el, tab = ctx.q.tab || 'slip', periode = BLN_INI();
-    el.innerHTML = '<div class="judul-hal"><h1>Penggajian</h1><div class="tab-bar" id="tabs">' + [['slip', 'Slip Gaji'], ['komponen', 'Komponen & Rumus'], ['lembur', 'Aturan Lembur'], ['pinjaman', 'Pinjaman']].map(function (t) { return '<button data-tab="' + t[0] + '" class="' + (t[0] === tab ? 'aktif' : '') + '">' + t[1] + '</button>'; }).join('') + '</div></div><div id="isi"></div>';
+    var el = ctx.el, tab = /^(slip|komponen|lembur|pinjaman)$/.test(ctx.tab) ? ctx.tab : 'slip', periode = BLN_INI();
+    el.innerHTML = '<div class="judul-hal"><h1>Penggajian</h1>' + ctx.subJudul + '</div><div id="isi"></div>';
     var isi = U.q('#isi', el), off = API.on('ubah', function () { if (document.contains(el) && !U.q('.tirai') && tab !== 'slip') gambar(); }); ctx.bersih(off);
-    U.q('#tabs', el).onclick = function (e) { var b = e.target.closest('[data-tab]'); if (!b) return; tab = b.dataset.tab; U.qa('#tabs button', el).forEach(function (x) { x.classList.toggle('aktif', x === b); }); gambar(); };
     function gambar() { ({ slip: tSlip, komponen: tKomp, lembur: tLembur, pinjaman: tPinjam })[tab](); }
 
     function tSlip() {

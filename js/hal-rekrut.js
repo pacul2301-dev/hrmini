@@ -2,11 +2,12 @@
 (function () {
   var H = window.Halaman, TAHAP = ['Baru', 'Screening', 'Interview', 'Offering', 'Diterima', 'Ditolak'], WARNA = { Baru: '#e5e0d3', Screening: '#8fb0ff', Interview: '#8b7cf6', Offering: '#fdd739', Diterima: '#2bc55e', Ditolak: '#ffb4aa' };
   H.rekrutmen = {
+    sub: function (A) { return [['pelamar', 'Pelamar'], ['lowongan', 'Lowongan'], A.admin() ? ['onboarding', 'Onboarding'] : null]; },
     prefetch: function () { return [['lowongan.list', {}], ['pelamar.list', {}]]; },
     render: function (ctx) {
-      var el = ctx.el, admin = Aplikasi.admin(), tab = ctx.q.tab || 'pelamar';
-      el.innerHTML = '<div class="judul-hal"><h1>Rekrutmen</h1><div class="tab-bar" id="tabs">' + [['pelamar', 'Pelamar'], ['lowongan', 'Lowongan'], admin ? ['onboarding', 'Onboarding'] : null].filter(Boolean).map(function (t) { return '<button data-tab="' + t[0] + '" class="' + (t[0] === tab ? 'aktif' : '') + '">' + t[1] + '</button>'; }).join('') + '</div></div>' + (admin ? '' : '<div class="kotak-info">Anda melihat kandidat yang lolos seleksi awal (Interview ke atas). Perubahan dilakukan oleh Admin HR.</div>') + '<div id="isi"></div>';
-      var isi = U.q('#isi', el); U.q('#tabs', el).onclick = function (e) { var b = e.target.closest('[data-tab]'); if (!b) return; tab = b.dataset.tab; U.qa('#tabs button', el).forEach(function (x) { x.classList.toggle('aktif', x === b); }); gambar(); };
+      var el = ctx.el, admin = Aplikasi.admin(), tab = ctx.tab === 'lowongan' || (ctx.tab === 'onboarding' && admin) ? ctx.tab : 'pelamar';
+      el.innerHTML = '<div class="judul-hal"><h1>Rekrutmen</h1>' + ctx.subJudul + '</div>' + (admin ? '' : '<div class="kotak-info">Anda melihat kandidat yang lolos seleksi awal (Interview ke atas). Perubahan dilakukan oleh Admin HR.</div>') + '<div id="isi"></div>';
+      var isi = U.q('#isi', el);
       var off = API.on('ubah', function () { if (document.contains(el) && !U.q('.tirai')) gambar(); }); ctx.bersih(off); function gambar() { ({ pelamar: tPelamar, lowongan: tLowongan, onboarding: tOnb })[tab](); }
 
       function tLowongan() {

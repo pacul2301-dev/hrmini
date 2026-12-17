@@ -1,14 +1,15 @@
 /* hal-laporan.js — Laporan: kehadiran, cuti & izin, lembur, penggajian, karyawan, rekrutmen, pinjaman. Grafik SVG + tabel + ekspor. */
 (function () {
   var H = window.Halaman, JENIS = [['kehadiran', 'Kehadiran', 'clock'], ['cuti_izin', 'Cuti & Izin', 'calendar'], ['lembur', 'Lembur', 'timer'], ['karyawan', 'Karyawan', 'users'], ['penggajian', 'Penggajian', 'wallet', 1], ['rekrutmen', 'Rekrutmen', 'userplus', 1], ['pinjaman', 'Pinjaman', 'money', 1]];
+  function awalBulan() { return U.hariIni().slice(0, 8) + '01'; }
   H.laporan = {
-    prefetch: function () { return [['lap.data', { jenis: 'kehadiran' }]]; },
+    sub: function (A) { return JENIS.filter(function (j) { return A.admin() || !j[3]; }).map(function (j) { return [j[0], j[1]]; }); },
+    prefetch: function (me, tab) { return [['lap.data', { jenis: tab || 'kehadiran', dari: awalBulan(), sampai: U.hariIni(), departemen: '' }]]; },
     render: function (ctx) {
-      var el = ctx.el, admin = Aplikasi.admin(), jenis = ctx.q.jenis || 'kehadiran', hi = U.hariIni(), data = null, tbl = null, daftar = JENIS.filter(function (j) { return admin || !j[3]; });
-      el.innerHTML = '<div class="judul-hal"><h1>Laporan</h1><div class="aksi"><button class="btn" id="l-xls">' + ik('download') + 'Excel</button><button class="btn" id="l-csv">' + ik('download') + 'CSV</button><button class="btn" id="l-cetak">' + ik('printer') + 'Cetak / PDF</button></div></div>' +
-        '<div class="tab-bar" id="tabs" style="margin-bottom:14px">' + daftar.map(function (j) { return '<button data-j="' + j[0] + '" class="' + (j[0] === jenis ? 'aktif' : '') + '">' + j[1] + '</button>'; }).join('') + '</div>' +
+      var el = ctx.el, admin = Aplikasi.admin(), hi = U.hariIni(), data = null, tbl = null, daftar = JENIS.filter(function (j) { return admin || !j[3]; }), jenis = daftar.some(function (j) { return j[0] === (ctx.tab || ctx.q.jenis); }) ? (ctx.tab || ctx.q.jenis) : 'kehadiran';
+      el.innerHTML = '<div class="judul-hal"><h1>Laporan</h1>' + ctx.subJudul + '<div class="aksi"><button class="btn" id="l-xls">' + ik('download') + 'Excel</button><button class="btn" id="l-csv">' + ik('download') + 'CSV</button><button class="btn" id="l-cetak">' + ik('printer') + 'Cetak / PDF</button></div></div>' +
         '<div class="kartu" style="margin-bottom:16px"><div class="filter-bar" style="padding:0"><div><label class="fl" for="l-dari">Dari</label><input type="date" id="l-dari" value="' + hi.slice(0, 8) + '01"></div><div><label class="fl" for="l-sampai">Sampai</label><input type="date" id="l-sampai" value="' + hi + '"></div><div><label class="fl" for="l-dep">Departemen</label><select id="l-dep"><option value="">Semua</option></select></div><button class="btn kuning" id="l-ok">' + ik('filter') + 'Terapkan</button></div></div><div id="isi">' + U.skel(5) + '</div>';
-      var isi = U.q('#isi', el); U.q('#tabs', el).onclick = function (e) { var b = e.target.closest('[data-j]'); if (!b) return; jenis = b.dataset.j; U.qa('#tabs button', el).forEach(function (x) { x.classList.toggle('aktif', x === b); }); muat(); };
+      var isi = U.q('#isi', el);
       API.r('kar.list', {}, { ttl: 120 }).then(function (k) { var deps = k.map(function (x) { return x.departemen; }).filter(function (v, i, a) { return v && a.indexOf(v) === i; }); U.q('#l-dep', el).innerHTML = '<option value="">Semua</option>' + deps.map(function (d) { return '<option>' + esc(d) + '</option>'; }).join(''); }).catch(function () { });
       function muat() { var p = { jenis: jenis, dari: U.q('#l-dari', el).value, sampai: U.q('#l-sampai', el).value, departemen: U.q('#l-dep', el).value }; isi.innerHTML = U.skel(5); API.swr('lap.data', p, function (d) { data = d; gambar(d); }).catch(function (e) { isi.innerHTML = '<div class="kotak-galat">' + esc(e.message) + '</div>'; }); }
       function sel(c, v) { return c.t === 'rp' ? U.rp(v[c.k]) : c.t === 'n' ? U.angka(v[c.k]) : esc(v[c.k] === undefined || v[c.k] === null ? '' : v[c.k]); }
@@ -21,7 +22,7 @@
       U.q('#l-ok', el).onclick = muat;
       U.q('#l-xls', el).onclick = function () { if (!data) return; U.unduh('laporan-' + jenis + '-' + data.dari + '_' + data.sampai + '.xlsx', Office.xlsx.buat([{ nama: data.judul, kolom: data.kolom.map(function (c) { return c.l; }), baris: nilaiBaris(data).map(function (b) { return data.kolom.map(function (c) { return b[c.k]; }); }) }])); };
       U.q('#l-csv', el).onclick = function () { if (!data) return; U.unduh('laporan-' + jenis + '.csv', Office.csv.buat(data.kolom.map(function (c) { return c.l; }), nilaiBaris(data).map(function (b) { return data.kolom.map(function (c) { return b[c.k]; }); })), 'text/csv;charset=utf-8'); };
-      U.q('#l-cetak', el).onclick = function () { window.print(); };
+      U.q('#l-cetak', el).onclick = function () { if (U.demoTerbatas('Cetak')) return; window.print(); };
       muat();
     }
   };
